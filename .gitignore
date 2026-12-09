@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+server/.data/
+.DS_Store
+*.log
+.claude/
+CODE0_TASKS.md
+STUDY_GUIDE.md

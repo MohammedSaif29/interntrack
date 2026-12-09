@@ -1,0 +1,243 @@
+# InternTrack
+
+A small web app for students to track internship applications, from "want to apply" to an offer or a rejection. You log each application once, move it through the stages as things happen, and the dashboard shows what is due in the next two weeks.
+
+Built with MongoDB, Express, React and Node (MERN).
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+> **TODO (write in your own words, 3–4 sentences):** why you built this. What problem did you have while applying for internships (a spreadsheet that got messy, missed assessment deadlines, forgetting which round you were in)? Who is it for?
+
+## Features
+
+- **Accounts.** Register, log in and log out. Each user only ever sees their own applications.
+- **Applications.** Add, view, edit and delete an application: company, role, stage, location, work mode, stipend, job link, date applied, next step with a due date, and notes.
+- **Six stages.** Wishlist, Applied, Assessment, Interview, Offer, Rejected. You can change the stage from the list or the detail page without opening the edit form.
+- **Stage history.** Every stage change is recorded with a date, so the detail page shows how an application moved (Applied on 27 Nov → Assessment on 1 Dec → Interview on 5 Dec).
+- **Dashboard.** A count of applications in each stage, the next steps due in the next 14 days, and the five most recently updated applications.
+- **Filter and sort.** Filter the list by stage (each tab shows a count) and sort by last updated, due date or company name. The filter lives in the URL, so a filtered view can be bookmarked and the back button works.
+- **Validation on both sides.** The form checks input before sending it, and the API checks it again. Errors appear next to the field they belong to.
+- **Works on phones.** The table turns into stacked cards on small screens.
+- **Light and dark mode.** Follows the operating system setting.
+
+## Screenshots
+
+| Applications list                                                          | Application detail                                             |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| ![Applications list with stage filters](docs/screenshots/applications.png) | ![Detail page with stage history](docs/screenshots/detail.png) |
+
+| Form validation                                                        | Dark mode                                                      | Phone                                                        |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| ![Add form showing field errors](docs/screenshots/form-validation.png) | ![Dashboard in dark mode](docs/screenshots/dashboard-dark.png) | ![Applications list on a phone](docs/screenshots/mobile.png) |
+
+## Technologies
+
+| Layer        | What                                                      | Why                                                                                       |
+| ------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Database     | MongoDB with Mongoose 9                                   | Schemas, validation and indexes on top of MongoDB                                         |
+| API          | Node.js 22, Express 5                                     | Express 5 passes errors from `async` handlers to the error handler without extra wrappers |
+| Validation   | Zod 4                                                     | One schema per request body, query and URL parameter; gives readable per-field messages   |
+| Auth         | JSON Web Token in an httpOnly cookie, bcryptjs            | The browser's JavaScript cannot read the token, which protects it from XSS                |
+| Security     | helmet, express-rate-limit                                | Security headers; limits login and register attempts                                      |
+| Frontend     | React 19, React Router 7, Vite                            |                                                                                           |
+| Styling      | Plain CSS with custom properties                          | No UI library; the fonts are Barlow and Barlow Condensed                                  |
+| Tests        | Vitest, Supertest, mongodb-memory-server, Testing Library | API tests run against a real, temporary MongoDB in memory                                 |
+| Code quality | ESLint, Prettier                                          |                                                                                           |
+
+## Architecture
+
+The repository is an npm workspaces monorepo with two packages: `server` (the Express API) and `client` (the React app).
+
+```mermaid
+flowchart LR
+    Browser["React app<br/>(client/)"] -- "fetch /api/... + session cookie" --> API["Express API<br/>(server/)"]
+    API --> MW["helmet → json → cookies<br/>→ requireAuth → validate"]
+    MW --> C["Controllers"]
+    C --> M["Mongoose models"]
+    M --> DB[("MongoDB")]
+    C -. "thrown errors" .-> EH["Error handler<br/>{ error: { message, fields } }"]
+```
+
+**How a request flows.** Take changing an application's stage on the list page:
+
+1. `ApplicationsPage` calls `updateApplication(id, { status })` in `client/src/api/applications.js`.
+2. `client/src/api/client.js` sends `PATCH /api/applications/:id` with the session cookie. In development, Vite forwards `/api` to the API on port 4000.
+3. On the server, `requireAuth` reads the cookie, verifies the token and loads the user into `req.user`.
+4. `validate()` checks the URL id and the body against Zod schemas, then puts the cleaned values on `req.valid`.
+5. The controller loads the application with `{ _id, user: req.user._id }`, so nobody can touch another user's data. It applies the change, adds a `statusHistory` entry because the stage changed, and saves.
+6. If anything throws, `errorHandler` turns it into a JSON error. The client shows the message and highlights any fields it names.
+
+**Folder structure**
+
+```
+server/
+  src/
+    config/        env.js (reads and checks environment variables), db.js (connects to MongoDB)
+    models/        User, Application (Mongoose schemas)
+    validators/    Zod schemas for every request
+    middleware/    requireAuth, validate, errorHandler
+    controllers/   request handlers for auth and applications
+    routes/        URL → middleware → controller
+    utils/         AppError, session cookie helpers
+    scripts/       seed.js (demo account with sample data)
+    app.js         builds the Express app (used by server.js and the tests)
+    server.js      connects the database and starts listening
+  tests/           API tests (Vitest + Supertest)
+client/
+  src/
+    api/           fetch wrapper and one function per endpoint
+    context/       AuthProvider: who is logged in
+    hooks/         useAuth, useFetch, useDocumentTitle
+    pages/         one component per screen
+    components/    form, table, badges, dialog, layout
+    lib/           stage names, date and money formatting, form validation
+    styles/        tokens.css (colours, fonts) and app.css
+```
+
+**Data model**
+
+| User           |                                        |
+| -------------- | -------------------------------------- |
+| `name`         | required, up to 60 characters          |
+| `email`        | required, unique, stored lowercase     |
+| `passwordHash` | bcrypt hash; never returned by the API |
+
+| Application             |                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `user`                  | the owner (reference to User), required                                                     |
+| `company`, `role`       | required, up to 100 characters                                                              |
+| `status`                | one of `wishlist`, `applied`, `oa`, `interview`, `offer`, `rejected`; defaults to `applied` |
+| `location`, `workMode`  | optional; work mode is `onsite`, `hybrid` or `remote`                                       |
+| `stipend`               | optional, whole rupees per month                                                            |
+| `jobUrl`                | optional, must start with `http://` or `https://`                                           |
+| `appliedOn`, `deadline` | optional dates; `deadline` is the due date of the next step                                 |
+| `nextStep`              | optional short text, e.g. "Technical interview, round 2"                                    |
+| `notes`                 | optional, up to 2000 characters                                                             |
+| `statusHistory`         | list of `{ status, changedAt }`, added to whenever the stage changes                        |
+
+Indexes: `{ user, status }` for the filtered list and `{ user, deadline }` for the dashboard.
+
+**API**
+
+All application routes need a logged-in session.
+
+| Method | Path                              | What it does                                                          |
+| ------ | --------------------------------- | --------------------------------------------------------------------- |
+| POST   | `/api/auth/register`              | Create an account and log in                                          |
+| POST   | `/api/auth/login`                 | Log in                                                                |
+| POST   | `/api/auth/logout`                | Log out (clears the cookie)                                           |
+| GET    | `/api/auth/me`                    | The logged-in user                                                    |
+| GET    | `/api/applications?status=&sort=` | List your applications. `sort` is `updated`, `deadline` or `company`  |
+| POST   | `/api/applications`               | Add an application                                                    |
+| GET    | `/api/applications/stats`         | Dashboard data: counts per stage, upcoming next steps, recent updates |
+| GET    | `/api/applications/:id`           | One application, with notes and history                               |
+| PATCH  | `/api/applications/:id`           | Change some fields. Send `null` to clear an optional field            |
+| DELETE | `/api/applications/:id`           | Delete an application                                                 |
+| GET    | `/api/health`                     | Health check: `{ status, database }`                                  |
+
+Every error has the same shape, so the client handles them all the same way:
+
+```json
+{
+  "error": {
+    "message": "Please fix the highlighted fields.",
+    "fields": { "role": "Role is required" }
+  }
+}
+```
+
+| Status | When                                                                                                        |
+| ------ | ----------------------------------------------------------------------------------------------------------- |
+| 400    | Invalid input (with `fields`), a malformed id or malformed JSON                                             |
+| 401    | Not logged in, or wrong email or password                                                                   |
+| 404    | No such application, **or it belongs to someone else** (so the API never confirms another user's ids exist) |
+| 409    | The email is already registered                                                                             |
+| 429    | Too many login or register attempts                                                                         |
+| 500    | Unexpected error; details are logged on the server, not sent to the browser                                 |
+
+## Setup
+
+You need **Node.js 20.12 or newer** (22 recommended; there is an `.nvmrc`). You do **not** need to install MongoDB: in development the API starts a local MongoDB for you and keeps its data in `server/.data/`.
+
+```bash
+git clone <your-repo-url> interntrack
+cd interntrack
+npm install
+```
+
+The first `npm install` also downloads a MongoDB binary (about 100 MB) for the local database and the tests.
+
+Optional: to use your own MongoDB (for example a free MongoDB Atlas cluster), copy `server/.env.example` to `server/.env` and set `MONGODB_URI`. The file explains every setting.
+
+## How to run
+
+**Development** (API on port 4000, React app on port 5173):
+
+```bash
+npm run dev
+```
+
+Open http://localhost:5173 and create an account.
+
+**Demo data.** To log in with ten sample applications already filled in, stop `npm run dev` first (the seed script and the API share the local database folder), then run:
+
+```bash
+npm run seed
+```
+
+Start `npm run dev` again and log in with `demo@interntrack.test` / `demo-password-2026`. Running the seed again resets the demo account's data.
+
+**Tests and lint:**
+
+```bash
+npm test
+npm run lint
+```
+
+The API tests start their own in-memory MongoDB, so they never touch your data. They cover registration and login, the session cookie, tampered tokens and deleted accounts, validation messages, every CRUD route, sorting and filtering, stage history, the dashboard numbers, and that one user can never read, change or delete another user's applications.
+
+**Production build:** the API serves the built React app, so only one process runs.
+
+```bash
+npm run build
+NODE_ENV=production MONGODB_URI="mongodb+srv://..." JWT_SECRET="<at least 32 random characters>" npm start
+```
+
+Then open http://localhost:4000. In production the API refuses to start without `MONGODB_URI` and `JWT_SECRET`, and the session cookie is only sent over HTTPS.
+
+## Known limitations
+
+- The list is not paginated. That is fine for one student's applications (tens, not thousands), but it would need pages or infinite scroll for more.
+- There is no search box yet; you filter by stage only.
+- The list of stages is written twice, once in `server/src/models/Application.js` and once in `client/src/lib/status.js`. Adding a stage means changing both.
+- "Due in the next two weeks" is computed with the server's date in UTC, so close to midnight it can be a few hours off from your local date.
+- No password reset or email verification.
+
+## AI-assisted development with Code0
+
+> **TODO (write in your own words):** a short paragraph on how you used the Code0 VS Code extension overall: what it was good at, where it was wrong or you had to correct it, and how you checked its output (running the tests, reading the diff, trying it in the browser). If you used other AI tools on this project, say which ones and for what; honesty here helps you in the interview.
+
+### Code0 tasks
+
+> **TODO:** fill in 3–5 tasks you actually did with Code0, using this format. Delete this note when done.
+
+**1. (task name)**
+
+- **What I asked Code0:**
+- **What it produced:**
+- **What I verified myself:**
+- **Outcome:**
+
+**2. (task name)**
+
+- **What I asked Code0:**
+- **What it produced:**
+- **What I verified myself:**
+- **Outcome:**
+
+**3. (task name)**
+
+- **What I asked Code0:**
+- **What it produced:**
+- **What I verified myself:**
+- **Outcome:**

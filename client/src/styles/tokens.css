@@ -1,0 +1,84 @@
+/*
+ * Design tokens. Colour is reserved for pipeline stages: everything else is ink on stone,
+ * so a coloured mark on screen always means "this is a stage".
+ */
+:root {
+  --font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+
+  --bg: #f2f3f0;
+  --bg-sunken: #e9eae6;
+  --surface: #ffffff;
+  --ink: #15181d;
+  --ink-2: #3a414b;
+  --muted: #5f6772;
+  --line: #dcdfd9;
+  --line-strong: #b8bdb5;
+  --focus: #2f6fde;
+  --danger: #b4233a;
+
+  /* Stage colours */
+  --wishlist: #6b7280;
+  --applied: #2f6fde;
+  --oa: #7c4ddb;
+  --interview: #b86e00;
+  --offer: #1d8048;
+  --rejected: #c4384b;
+
+  --radius: 6px;
+  --page-width: 1120px;
+  --gutter: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111316;
+    --bg-sunken: #0b0c0e;
+    --surface: #1a1d21;
+    --ink: #eceef0;
+    --ink-2: #c9cdd2;
+    --muted: #9aa1aa;
+    --line: #2b3036;
+    --line-strong: #444a52;
+    --focus: #6c9cf0;
+    --danger: #f0707f;
+
+    --wishlist: #9ca3af;
+    --applied: #6c9cf0;
+    --oa: #a786f0;
+    --interview: #e0a23c;
+    --offer: #4cc282;
+    --rejected: #f0707f;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+/* Any element with data-status picks up its stage colour as --status. */
+[data-status='wishlist'] {
+  --status: var(--wishlist);
+}
+[data-status='applied'] {
+  --status: var(--applied);
+}
+[data-status='oa'] {
+  --status: var(--oa);
+}
+[data-status='interview'] {
+  --status: var(--interview);
+}
+[data-status='offer'] {
+  --status: var(--offer);
+}
+[data-status='rejected'] {
+  --status: var(--rejected);
+}
+
+/* A darker (or, in dark mode, lighter) version of the stage colour, readable as text. */
+[data-status] {
+  --status-ink: color-mix(in srgb, var(--status) 72%, var(--ink));
+}
