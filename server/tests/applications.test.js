@@ -110,6 +110,68 @@ describe('GET /api/applications', () => {
     expect(res.body.applications.map((a) => a.company)).toEqual(['A']);
   });
 
+  it('searches by company', async () => {
+    const agent = await loggedInAgent();
+    await createApplication(agent, { company: 'Northwind Labs' });
+    await createApplication(agent, { company: 'Other Co' });
+
+    const res = await agent.get('/api/applications?search=north');
+    expect(res.status).toBe(200);
+    expect(res.body.applications.map((a) => a.company)).toEqual(['Northwind Labs']);
+  });
+
+  it('searches by role, ignoring case', async () => {
+    const agent = await loggedInAgent();
+    await createApplication(agent, { company: 'A', role: 'Backend Intern' });
+    await createApplication(agent, { company: 'B', role: 'Product Designer' });
+
+    const res = await agent.get('/api/applications?search=backend');
+    expect(res.body.applications.map((a) => a.company)).toEqual(['A']);
+  });
+
+  it('searches by company or role together with the status filter', async () => {
+    const agent = await loggedInAgent();
+    await createApplication(agent, { company: 'Northwind Labs', status: 'interview' });
+    await createApplication(agent, { company: 'Northwind Two', status: 'applied' });
+
+    const res = await agent.get('/api/applications?status=interview&search=north');
+    expect(res.body.applications.map((a) => a.company)).toEqual(['Northwind Labs']);
+  });
+
+  it('returns an empty list when nothing matches', async () => {
+    const agent = await loggedInAgent();
+    await createApplication(agent, { company: 'Northwind Labs' });
+
+    const res = await agent.get('/api/applications?search=zzz');
+    expect(res.status).toBe(200);
+    expect(res.body.applications).toEqual([]);
+  });
+
+  it('treats regex special characters literally', async () => {
+    const agent = await loggedInAgent();
+    await createApplication(agent, { company: 'C++ Works' });
+    await createApplication(agent, { company: 'Plain Co' });
+
+    const literal = await agent.get('/api/applications?search=C%2B%2B');
+    expect(literal.status).toBe(200);
+    expect(literal.body.applications.map((a) => a.company)).toEqual(['C++ Works']);
+
+    // A lone "[" is an invalid regex if unescaped; it should just match nothing.
+    const metaOnly = await agent.get('/api/applications?search=%5B');
+    expect(metaOnly.status).toBe(200);
+    expect(metaOnly.body.applications).toEqual([]);
+  });
+
+  it("can't find another user's applications by search", async () => {
+    const alice = await loggedInAgent();
+    const bob = await loggedInAgent();
+    await createApplication(bob, { company: 'Shared Name' });
+
+    const res = await alice.get('/api/applications?search=Shared');
+    expect(res.status).toBe(200);
+    expect(res.body.applications).toEqual([]);
+  });
+
   it('sorts by company, ignoring case', async () => {
     const agent = await loggedInAgent();
     for (const company of ['zeta', 'Alpha', 'beta']) await createApplication(agent, { company });

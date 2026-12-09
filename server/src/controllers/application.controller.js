@@ -31,12 +31,21 @@ function applyChanges(application, changes) {
   }
 }
 
-/** GET /api/applications?status=&sort= */
+/** GET /api/applications?status=&sort=&search= */
 export async function listApplications(req, res) {
-  const { status, sort } = req.valid.query;
+  const { status, sort, search } = req.valid.query;
 
   const filter = { user: req.user._id };
   if (status) filter.status = status;
+  if (search) {
+    // Escape regex metacharacters so input like "C++" or "(Go" matches literally
+    // instead of throwing or behaving as a pattern.
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.$or = [
+      { company: { $regex: escaped, $options: 'i' } },
+      { role: { $regex: escaped, $options: 'i' } },
+    ];
+  }
 
   const applications = await Application.find(filter)
     .select('-statusHistory -notes') // the list view doesn't need them

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { applicationsApi } from '../api/applications.js';
 import { ApplicationTable } from '../components/ApplicationTable.jsx';
@@ -26,8 +26,44 @@ export function ApplicationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const status = searchParams.get('status') ?? '';
   const sort = searchParams.get('sort') ?? DEFAULT_SORT;
+  const query = searchParams.get('q') ?? '';
 
-  const list = useFetch(() => applicationsApi.list({ status, sort }), [status, sort]);
+  // The search box edits a local draft; ~300 ms after typing stops the trimmed
+  // text is written to ?q=, which is what the fetch below reacts to.
+  const [draft, setDraft] = useState(query);
+  const [syncedQuery, setSyncedQuery] = useState(query);
+
+  // The URL changed from outside the box (nav link, dashboard link, back/forward):
+  // adopt it into the draft during render. Guarded by trim so a trailing space
+  // typed mid-search isn't stripped, and so our own ?q= writes don't churn the box.
+  if (query !== syncedQuery) {
+    setSyncedQuery(query);
+    if (draft.trim() !== query) setDraft(query);
+  }
+
+  useEffect(() => {
+    if (draft.trim() === query) return;
+    const timer = setTimeout(() => {
+      // Functional form: applies to the latest params, so a status-tab or sort
+      // change made within the 300 ms window isn't overwritten.
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const q = draft.trim();
+          if (q) next.set('q', q);
+          else next.delete('q');
+          return next;
+        },
+        { replace: true },
+      );
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [draft, query, setSearchParams]);
+
+  const list = useFetch(
+    () => applicationsApi.list({ status, sort, search: query }),
+    [status, sort, query],
+  );
   const stats = useFetch(() => applicationsApi.stats(), []);
   const [savingId, setSavingId] = useState(null);
   const [actionError, setActionError] = useState('');
@@ -98,6 +134,16 @@ export function ApplicationsPage() {
           ))}
         </nav>
         <label className="sort">
+          <span>Search</span>
+          <input
+            className="input input--compact"
+            type="search"
+            placeholder="Company or role…"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </label>
+        <label className="sort">
           <span>Sort by</span>
           <select
             className="input input--compact"
@@ -123,16 +169,24 @@ export function ApplicationsPage() {
         <PageLoading />
       ) : list.data.length === 0 ? (
         <EmptyState
-          title={status ? `Nothing in ${STATUS_LABELS[status]}` : 'No applications yet'}
+          title={
+            query
+              ? `Nothing matching "${query}"`
+              : status
+                ? `Nothing in ${STATUS_LABELS[status]}`
+                : 'No applications yet'
+          }
           action={
             <Link className="button" to="/applications/new">
               Add application
             </Link>
           }
         >
-          {status
-            ? 'Applications you move to this stage will show up here.'
-            : 'Add the first internship you have applied to, or want to apply to.'}
+          {query
+            ? 'Try a different company or role, or clear the search to see everything.'
+            : status
+              ? 'Applications you move to this stage will show up here.'
+              : 'Add the first internship you have applied to, or want to apply to.'}
         </EmptyState>
       ) : (
         <ApplicationTable

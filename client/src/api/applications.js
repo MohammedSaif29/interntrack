@@ -3,10 +3,11 @@ import { api } from './client.js';
 const path = (id) => `/applications/${encodeURIComponent(id)}`;
 
 export const applicationsApi = {
-  list({ status, sort } = {}) {
+  list({ status, sort, search } = {}) {
     const params = new URLSearchParams();
     if (status) params.set('status', status);
     if (sort) params.set('sort', sort);
+    if (search) params.set('search', search);
     const query = params.toString();
     return api.get(`/applications${query ? `?${query}` : ''}`).then((data) => data.applications);
   },

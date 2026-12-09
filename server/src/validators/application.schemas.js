@@ -62,10 +62,11 @@ export const updateApplicationSchema = z
     message: 'Send at least one field to update.',
   });
 
-/** GET /api/applications?status=&sort= */
+/** GET /api/applications?status=&sort=&search= */
 export const listApplicationsQuerySchema = z.object({
   status: z.enum(STATUSES, 'Unknown status filter').optional(),
   sort: z.enum(SORT_OPTIONS, 'Unknown sort option').default('updated'),
+  search: z.string().trim().max(100, 'Search must be 100 characters or fewer').optional(),
 });
 
 export const applicationIdSchema = z.object({
