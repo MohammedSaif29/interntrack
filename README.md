@@ -15,7 +15,7 @@ I built InternTrack because applying for internships means keeping track of many
 - **Six stages.** Wishlist, Applied, Assessment, Interview, Offer, Rejected. You can change the stage from the list or the detail page without opening the edit form.
 - **Stage history.** Every stage change is recorded with a date, so the detail page shows how an application moved (Applied on 27 Nov → Assessment on 1 Dec → Interview on 5 Dec).
 - **Dashboard.** A count of applications in each stage, the next steps due in the next 14 days, and the five most recently updated applications.
-- **Filter and sort.** Filter the list by stage (each tab shows a count) and sort by last updated, due date or company name. The filter lives in the URL, so a filtered view can be bookmarked and the back button works.
+- **Filter, search and sort.** Filter the list by stage (each tab shows a count), search by company or role, and sort by last updated, due date or company name. The filter and search live in the URL, so a filtered view can be bookmarked and the back button works.
 - **Validation on both sides.** The form checks input before sending it, and the API checks it again. Errors appear next to the field they belong to.
 - **Works on phones.** The table turns into stacked cards on small screens.
 - **Light and dark mode.** Follows the operating system setting.
@@ -121,19 +121,19 @@ Indexes: `{ user, status }` for the filtered list and `{ user, deadline }` for t
 
 All application routes need a logged-in session.
 
-| Method | Path                              | What it does                                                          |
-| ------ | --------------------------------- | --------------------------------------------------------------------- |
-| POST   | `/api/auth/register`              | Create an account and log in                                          |
-| POST   | `/api/auth/login`                 | Log in                                                                |
-| POST   | `/api/auth/logout`                | Log out (clears the cookie)                                           |
-| GET    | `/api/auth/me`                    | The logged-in user                                                    |
-| GET    | `/api/applications?status=&sort=` | List your applications. `sort` is `updated`, `deadline` or `company`  |
-| POST   | `/api/applications`               | Add an application                                                    |
-| GET    | `/api/applications/stats`         | Dashboard data: counts per stage, upcoming next steps, recent updates |
-| GET    | `/api/applications/:id`           | One application, with notes and history                               |
-| PATCH  | `/api/applications/:id`           | Change some fields. Send `null` to clear an optional field            |
-| DELETE | `/api/applications/:id`           | Delete an application                                                 |
-| GET    | `/api/health`                     | Health check: `{ status, database }`                                  |
+| Method | Path                                      | What it does                                                                                                              |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/auth/register`                      | Create an account and log in                                                                                              |
+| POST   | `/api/auth/login`                         | Log in                                                                                                                    |
+| POST   | `/api/auth/logout`                        | Log out (clears the cookie)                                                                                               |
+| GET    | `/api/auth/me`                            | The logged-in user                                                                                                        |
+| GET    | `/api/applications?status=&sort=&search=` | List your applications. `search` matches company or role (case-insensitive); `sort` is `updated`, `deadline` or `company` |
+| POST   | `/api/applications`                       | Add an application                                                                                                        |
+| GET    | `/api/applications/stats`                 | Dashboard data: counts per stage, upcoming next steps, recent updates                                                     |
+| GET    | `/api/applications/:id`                   | One application, with notes and history                                                                                   |
+| PATCH  | `/api/applications/:id`                   | Change some fields. Send `null` to clear an optional field                                                                |
+| DELETE | `/api/applications/:id`                   | Delete an application                                                                                                     |
+| GET    | `/api/health`                             | Health check: `{ status, database }`                                                                                      |
 
 Every error has the same shape, so the client handles them all the same way:
 
@@ -208,20 +208,22 @@ Then open http://localhost:4000. In production the API refuses to start without 
 ## Known limitations
 
 - The list is not paginated. That is fine for one student's applications (tens, not thousands), but it would need pages or infinite scroll for more.
-- There is no search box yet; you filter by stage only.
+- Search is a simple case-insensitive match on company and role. It doesn't look inside notes, and it isn't full-text search.
 - The list of stages is written twice, once in `server/src/models/Application.js` and once in `client/src/lib/status.js`. Adding a stage means changing both.
 - "Due in the next two weeks" is computed with the server's date in UTC, so close to midnight it can be a few hours off from your local date.
 - No password reset or email verification.
 
 ## AI-assisted development with Code0
 
-I built most of InternTrack with help from Claude Code, an AI coding assistant, and then went through the code until I understood how each part works. I used Code0 (the CodeZero AI IDE extension for VS Code) to question and review that code: tracing the login flow, checking the security decisions in the auth code, and mapping how the server files connect.
+I built most of InternTrack with help from Claude Code, an AI coding assistant, and then went through the code until I understood how each part works. I used Code0 (the CodeZero AI IDE extension for VS Code) to question and review that code: tracing the login flow, checking the security decisions in the auth code, and mapping how the server files connect. I also used it to build one feature: searching applications by company or role.
 
 Code0 was good at finding the right files and quoting exact line numbers, especially when my question named the files. On broad "why" questions it often added details that weren't true, such as a JWT in the login response and 403 admin endpoints that don't exist. So I checked every claim: I opened the cited code, searched the codebase and called the running API. When I challenged a wrong answer, it re-read the code and corrected itself. I also hit OpenRouter's free limit of 50 requests a day, which taught me to ask focused questions that name the files instead of open-ended ones.
 
-### Code0 tasks
+For the search feature, Code0 wrote a plan with correct line numbers, but I sent it back twice before approving: once for two real bugs in the search box, and once because its fix failed the project's lint.
 
-> **TODO:** add task 3 (and 4 if you do it) after you've actually done it. Delete this note when done.
+![CodeZero's map of how the server files connect](docs/screenshots/codezero-functions-trace.jpg)
+
+### Code0 tasks
 
 **1. Tracing the login flow from the button to the dashboard**
 
@@ -245,9 +247,17 @@ Code0 was good at finding the right files and quoting exact line numbers, especi
   - It mixed up `RequireAuth` and `GuestOnly`.
 - **Outcome:** I kept the explanations that matched the code and noted what it missed. The dummy hash must use the same bcrypt cost as real passwords, or the timing differs. The register route still reveals taken emails (a normal trade-off). The full security review I asked for didn't finish because I reached OpenRouter's free daily limit.
 
-**3. (task name)**
+**3. Adding search by company or role**
 
-- **What I asked Code0:**
-- **What it produced:**
-- **What I verified myself:**
-- **Outcome:**
+- **What I asked Code0:** one prompt naming the files: an optional `search` field in the list query schema; a case-insensitive match on company or role with regex special characters escaped; a search box on the applications page that keeps the text in the URL as `?q=` after a ~300 ms pause; and API tests (company, role, no match, `C++`, and another user's data). I asked to see the plan and the diff before anything was applied.
+- **What it produced:** a plan with correct line numbers for every file, the server change (the match stays inside the `{ user }` filter, so search can't return another user's applications), the search box, and six API tests.
+- **What I verified myself:** I reviewed the diff before approving and sent it back twice:
+  - The 300 ms timer used the URL parameters from when typing started, so clicking a stage tab inside that window would be undone.
+  - The box never updated from the URL, so clicking "Applications" in the nav couldn't clear a search: the timer wrote it back.
+  - It used `useEffect` without importing it, and claimed the client had no tests (it has Vitest tests).
+  - Its fix for the second bug claimed lint would pass. Running the project's ESLint on that code (with Claude Code) gave an error, `react-hooks/set-state-in-effect`, so I asked for React's "adjust state during render" pattern instead.
+  - After building, it said nothing was committed, but it had made three commits: the first held every change and the other two only ticked boxes in its notes. I combined them into one commit.
+  - I then ran `npm test` (44 server and 10 client tests), lint and the build, and checked the browser cases with a script Claude Code wrote: one request after typing stops, the nav link clears the search, a stage-tab click inside 300 ms keeps both, `C++` matches literally, and a reload keeps the search.
+- **Outcome:** search works together with the stage filter and sort, and six API tests cover it. The plan looked complete, but it took two review rounds to get correct code. The most useful habit was making Code0 show the plan and diff before applying anything.
+
+![Searching the applications list for "north"](docs/screenshots/search.png)
