@@ -6,7 +6,7 @@ Built with MongoDB, Express, React and Node (MERN).
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
-> **TODO (write in your own words, 3–4 sentences):** why you built this. What problem did you have while applying for internships (a spreadsheet that got messy, missed assessment deadlines, forgetting which round you were in)? Who is it for?
+I built InternTrack because applying for internships means keeping track of many companies at once, each with its own rounds, online assessments and deadlines. A spreadsheet works at first, but it quickly gets hard to see which applications need something from me this week, which round each one is in, and which have gone quiet. InternTrack keeps every application in one place with a clear stage, and the dashboard shows what's coming up next. It's for students like me who are applying to lots of internships in the same season.
 
 ## Features
 
@@ -215,7 +215,9 @@ Then open http://localhost:4000. In production the API refuses to start without 
 
 ## AI-assisted development with Code0
 
-> **TODO (write in your own words):** a short paragraph on how you used the Code0 VS Code extension overall: what it was good at, where it was wrong or you had to correct it, and how you checked its output (running the tests, reading the diff, trying it in the browser). If you used other AI tools on this project, say which ones and for what; honesty here helps you in the interview.
+I built most of InternTrack with help from Claude Code, an AI coding assistant, and then went through the code until I understood how each part works. I used Code0 (the CodeZero AI IDE extension for VS Code) to question and review that code: tracing the login flow, checking the security decisions in the auth code, and mapping how the server files connect.
+
+Code0 was good at finding the right files and quoting exact line numbers, especially when my question named the files. On broad "why" questions it often added details that weren't true, such as a JWT in the login response and 403 admin endpoints that don't exist. So I checked every claim: I opened the cited code, searched the codebase and called the running API. When I challenged a wrong answer, it re-read the code and corrected itself. I also hit OpenRouter's free limit of 50 requests a day, which taught me to ask focused questions that name the files instead of open-ended ones.
 
 ### Code0 tasks
 
