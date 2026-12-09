@@ -219,21 +219,29 @@ Then open http://localhost:4000. In production the API refuses to start without 
 
 ### Code0 tasks
 
-> **TODO:** fill in 3–5 tasks you actually did with Code0, using this format. Delete this note when done.
+> **TODO:** add task 3 (and 4 if you do it) after you've actually done it. Delete this note when done.
 
-**1. (task name)**
+**1. Tracing the login flow from the button to the dashboard**
+
+- **What I asked Code0:** to walk me through what happens from clicking "Log in" in `LoginPage.jsx` until the dashboard loads, file by file. Then two follow-ups: what runs on the server before the login controller (naming `app.js` and `auth.routes.js`), and where `location.state.from` is actually set.
+- **What it produced:** a correct trace of the client side (`handleSubmit` → `AuthProvider` → the API client → the `GuestOnly` redirect → `DashboardPage`) and of the login controller. The narrower follow-up listed the server middleware (helmet, JSON parsing, cookies, rate limiter, Zod validation) in the right order with correct line numbers.
+- **What I verified myself:** I opened every file and line it cited. The first answer had mistakes. It said `location.state.from` comes from a `<Link>`'s `state` prop, but it's set by `RequireAuth` in `RouteGuards.jsx` (line 12). It said `Layout` renders `<Routes>`, but it renders an `<Outlet />`. It also skipped the rate limiter and validation completely.
+- **Outcome:** when I challenged the `location.state.from` claim, it re-read the file and corrected itself with the exact line. Broad questions gave plausible but partly wrong answers; questions that named specific files were accurate.
+
+**2. Checking the security decisions in the auth code**
 
 - **What I asked Code0:**
-- **What it produced:**
-- **What I verified myself:**
-- **Outcome:**
-
-**2. (task name)**
-
-- **What I asked Code0:**
-- **What it produced:**
-- **What I verified myself:**
-- **Outcome:**
+  - why the session token is an httpOnly cookie instead of `localStorage`;
+  - why login compares against `DUMMY_HASH` when the email doesn't exist;
+  - why another user's application returns 404 instead of 403;
+  - what happens if a user is deleted while their cookie is still valid.
+- **What it produced:** correct core explanations with correct line numbers: the cookie options in `session.js`, the timing protection in `auth.controller.js` (lines 12 and 36), the ownership check in `findOwnApplication`, and the per-request user lookup in `requireAuth`.
+- **What I verified myself:** several answers contained invented details:
+  - It claimed the login response body contains the JWT. I checked the real response (with help from Claude Code): the body only has the user's name, email and id; the token is only in the `HttpOnly` `Set-Cookie` header.
+  - It said the app uses 403 elsewhere for admin endpoints. A search of the code shows no admin endpoints and no 403 responses.
+  - It cited a `client/src/controllers` folder that doesn't exist.
+  - It mixed up `RequireAuth` and `GuestOnly`.
+- **Outcome:** I kept the explanations that matched the code and noted what it missed. The dummy hash must use the same bcrypt cost as real passwords, or the timing differs. The register route still reveals taken emails (a normal trade-off). The full security review I asked for didn't finish because I reached OpenRouter's free daily limit.
 
 **3. (task name)**
 
