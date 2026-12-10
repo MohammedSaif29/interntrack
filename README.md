@@ -160,7 +160,7 @@ Every error has the same shape, so the client handles them all the same way:
 You need **Node.js 20.12 or newer** (22 recommended; there is an `.nvmrc`). You do **not** need to install MongoDB: in development the API starts a local MongoDB for you and keeps its data in `server/.data/`.
 
 ```bash
-git clone <your-repo-url> interntrack
+git clone https://github.com/MohammedSaif29/interntrack.git
 cd interntrack
 npm install
 ```
