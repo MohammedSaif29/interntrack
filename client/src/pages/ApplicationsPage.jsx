@@ -139,6 +139,7 @@ export function ApplicationsPage() {
             className="input input--compact"
             type="search"
             placeholder="Company or role…"
+            maxLength={100} // the API rejects longer searches
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
