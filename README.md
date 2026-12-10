@@ -194,7 +194,7 @@ npm test
 npm run lint
 ```
 
-The API tests start their own in-memory MongoDB, so they never touch your data. They cover registration and login, the session cookie, tampered tokens and deleted accounts, validation messages, every CRUD route, sorting and filtering, stage history, the dashboard numbers, and that one user can never read, change or delete another user's applications.
+The API tests start their own in-memory MongoDB, so they never touch your data. They cover registration and login, the session cookie, tampered tokens and deleted accounts, validation messages, every CRUD route, sorting and filtering, search (including characters like `C++` and `[` that mean something in a regex), stage history, the dashboard numbers, and that one user can never read, change or delete another user's applications.
 
 **Production build:** the API serves the built React app, so only one process runs.
 
